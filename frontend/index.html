@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multi-Agent Research Pipeline</title>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f14;
+      --surface:   #13161e;
+      --surface2:  #1a1e29;
+      --border:    #252a38;
+      --accent:    #6c63ff;
+      --accent2:   #00d4aa;
+      --warn:      #f59e0b;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --planner:   #818cf8;
+      --researcher:#34d399;
+      --critic:    #fb923c;
+      --writer:    #60a5fa;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      overflow: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.3px;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .logo-icon svg { width: 18px; height: 18px; }
+
+    .search-bar {
+      flex: 1;
+      display: flex;
+      gap: 10px;
+      max-width: 700px;
+    }
+
+    .search-bar input {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-bar input:focus { border-color: var(--accent); }
+
+    .search-bar button {
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      padding: 10px 22px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .search-bar button:hover { opacity: 0.9; }
+    .search-bar button:active { transform: scale(0.97); }
+    .search-bar button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    /* ── Main Layout ── */
+    main {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      overflow: hidden;
+    }
+
+    /* ── Agent Panel (left) ── */
+    .agent-panel {
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--surface);
+    }
+
+    .panel-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: background 0.3s;
+    }
+
+    .status-dot.active { background: var(--accent2); animation: pulse 1.5s infinite; }
+    .status-dot.done   { background: var(--accent2); }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.4; }
+    }
+
+    .agent-feed {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      animation: slideIn 0.25s ease;
+    }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .log-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .agent-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .badge-Planner    { background: #312e81; color: var(--planner); }
+    .badge-Researcher { background: #064e3b; color: var(--researcher); }
+    .badge-Critic     { background: #431407; color: var(--critic); }
+    .badge-Writer     { background: #1e3a5f; color: var(--writer); }
+
+    .log-message {
+      font-size: 0.83rem;
+      color: var(--text);
+      line-height: 1.4;
+    }
+
+    .log-detail {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .log-time {
+      margin-left: auto;
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    /* Thinking indicator */
+    .thinking {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .dots span {
+      display: inline-block;
+      width: 5px; height: 5px;
+      background: var(--muted);
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: translateY(0); }
+      40%            { transform: translateY(-5px); }
+    }
+
+    /* ── Critique Bar ── */
+    .critique-bar {
+      border-top: 1px solid var(--border);
+      padding: 12px 16px;
+    }
+
+    .quality-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .quality-label { font-size: 0.75rem; color: var(--muted); width: 100px; }
+
+    .quality-track {
+      flex: 1;
+      height: 6px;
+      background: var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+
+    .quality-fill {
+      height: 100%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      transition: width 0.5s ease;
+    }
+
+    .quality-score { font-size: 0.8rem; font-weight: 700; color: var(--accent2); width: 36px; }
+
+    .critique-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .tag {
+      font-size: 0.68rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tag.strength { border-color: #065f46; color: var(--researcher); }
+    .tag.gap      { border-color: #7c2d12; color: var(--critic); }
+
+    /* ── Report Panel (right) ── */
+    .report-panel {
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .report-toolbar {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--surface);
+    }
+
+    .report-title {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      flex: 1;
+    }
+
+    .copy-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 6px 14px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); }
+
+    .report-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 32px 40px;
+    }
+
+    /* Markdown Styles */
+    .report-content h1 {
+      font-size: 1.6rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      background: linear-gradient(90deg, var(--text), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      line-height: 1.3;
+    }
+
+    .report-content h2 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--accent2);
+      margin: 28px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .report-content h3 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--planner);
+      margin: 18px 0 8px;
+    }
+
+    .report-content p {
+      font-size: 0.9rem;
+      line-height: 1.75;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+    }
+
+    .report-content ul, .report-content ol {
+      padding-left: 20px;
+      margin-bottom: 14px;
+    }
+
+    .report-content li {
+      font-size: 0.9rem;
+      line-height: 1.7;
+      color: #cbd5e1;
+      margin-bottom: 4px;
+    }
+
+    .report-content a { color: var(--accent); text-decoration: none; }
+    .report-content a:hover { text-decoration: underline; }
+
+    .report-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 16px 0;
+      font-size: 0.85rem;
+    }
+
+    .report-content th {
+      background: var(--surface2);
+      padding: 10px 14px;
+      text-align: left;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      color: var(--accent2);
+    }
+
+    .report-content td {
+      padding: 9px 14px;
+      border: 1px solid var(--border);
+      color: #cbd5e1;
+    }
+
+    .report-content tr:nth-child(even) td { background: #0f1118; }
+
+    .report-content blockquote {
+      border-left: 3px solid var(--accent);
+      padding: 8px 16px;
+      margin: 12px 0;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    .report-content code {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+    }
+
+    /* Empty state */
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: var(--muted);
+      text-align: center;
+      padding: 40px;
+    }
+
+    .empty-icon { opacity: 0.55; }
+
+    .empty-state h2 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text);
+      opacity: 0.6;
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    .empty-state p {
+      font-size: 0.85rem;
+      max-width: 360px;
+      line-height: 1.6;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .example-queries {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .example-query {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 16px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+      text-align: left;
+    }
+
+    .example-query:hover { border-color: var(--accent); color: var(--text); }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">
+      <!-- Agent network icon — nodes connected by edges, representing multi-agent orchestration -->
+      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="12" cy="5"  r="2.2" fill="white"/>
+        <circle cx="5"  cy="18" r="2.2" fill="white"/>
+        <circle cx="19" cy="18" r="2.2" fill="white"/>
+        <circle cx="12" cy="13" r="2.8" fill="white" opacity="0.9"/>
+        <line x1="12" y1="7.2"  x2="12"  y2="10.2" stroke="white" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
+        <line x1="6.5" y1="16.8" x2="10.1" y2="14.3" stroke="white" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
+        <line x1="17.5" y1="16.8" x2="13.9" y2="14.3" stroke="white" stroke-width="1.4" stroke-linecap="round" opacity="0.75"/>
+      </svg>
+    </div>
+    ResearchAgent
+  </div>
+  <div class="search-bar">
+    <input
+      id="query-input"
+      type="text"
+      placeholder="e.g. What are the best vector databases for production RAG in 2025?"
+      onkeydown="if(event.key==='Enter') startResearch()"
+    />
+    <button id="search-btn" onclick="startResearch()">Research →</button>
+  </div>
+</header>
+
+<main>
+
+  <!-- Left: Agent Activity Panel -->
+  <div class="agent-panel">
+    <div class="panel-header">
+      Agent Activity
+      <div class="status-dot" id="status-dot"></div>
+    </div>
+
+    <div class="agent-feed" id="agent-feed">
+      <div class="thinking" id="idle-msg" style="color:var(--muted); font-size:0.8rem; padding:20px; text-align:center;">
+        Agents are standing by...
+      </div>
+    </div>
+
+    <div class="critique-bar" id="critique-bar" style="display:none;">
+      <div class="quality-row">
+        <span class="quality-label">Research Quality</span>
+        <div class="quality-track">
+          <div class="quality-fill" id="quality-fill" style="width:0%"></div>
+        </div>
+        <span class="quality-score" id="quality-score">0</span>
+      </div>
+      <div class="critique-tags" id="critique-tags"></div>
+    </div>
+  </div>
+
+  <!-- Right: Report Panel -->
+  <div class="report-panel">
+    <div class="report-toolbar">
+      <span class="report-title">Research Report</span>
+      <button class="copy-btn" id="copy-btn" onclick="copyReport()" style="display:none;">Copy Markdown</button>
+    </div>
+
+    <div id="empty-state" class="empty-state">
+      <!-- Research illustration: document + agent nodes + data flow (SVG, no external dependencies) -->
+      <div class="empty-icon">
+        <svg width="120" height="100" viewBox="0 0 120 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Central document -->
+          <rect x="38" y="22" width="44" height="56" rx="5" fill="#1a1e29" stroke="#252a38" stroke-width="1.5"/>
+          <rect x="45" y="32" width="30" height="2.5" rx="1.25" fill="#6c63ff" opacity="0.7"/>
+          <rect x="45" y="39" width="24" height="2" rx="1" fill="#64748b" opacity="0.6"/>
+          <rect x="45" y="45" width="27" height="2" rx="1" fill="#64748b" opacity="0.6"/>
+          <rect x="45" y="51" width="20" height="2" rx="1" fill="#64748b" opacity="0.6"/>
+          <rect x="45" y="57" width="25" height="2" rx="1" fill="#64748b" opacity="0.6"/>
+          <rect x="45" y="63" width="18" height="2" rx="1" fill="#64748b" opacity="0.4"/>
+          <!-- Agent node: Planner (top) -->
+          <circle cx="60" cy="8"  r="6" fill="#312e81" stroke="#818cf8" stroke-width="1.5"/>
+          <circle cx="60" cy="8"  r="2.5" fill="#818cf8"/>
+          <!-- Agent node: Researcher (left) -->
+          <circle cx="14" cy="50" r="6" fill="#064e3b" stroke="#34d399" stroke-width="1.5"/>
+          <circle cx="14" cy="50" r="2.5" fill="#34d399"/>
+          <!-- Agent node: Critic (right) -->
+          <circle cx="106" cy="50" r="6" fill="#431407" stroke="#fb923c" stroke-width="1.5"/>
+          <circle cx="106" cy="50" r="2.5" fill="#fb923c"/>
+          <!-- Agent node: Writer (bottom) -->
+          <circle cx="60" cy="92" r="6" fill="#1e3a5f" stroke="#60a5fa" stroke-width="1.5"/>
+          <circle cx="60" cy="92" r="2.5" fill="#60a5fa"/>
+          <!-- Connection lines -->
+          <line x1="60"  y1="14"  x2="60"  y2="22"  stroke="#818cf8" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.6"/>
+          <line x1="20"  y1="50"  x2="38"  y2="50"  stroke="#34d399" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.6"/>
+          <line x1="82"  y1="50"  x2="100" y2="50"  stroke="#fb923c" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.6"/>
+          <line x1="60"  y1="78"  x2="60"  y2="86"  stroke="#60a5fa" stroke-width="1.2" stroke-dasharray="3 2" opacity="0.6"/>
+        </svg>
+      </div>
+      <h2>Ask anything. Get a full report.</h2>
+      <p>The pipeline will plan, research in parallel, critique, and write a structured report — automatically.</p>
+      <div class="example-queries">
+        <div class="example-query" onclick="setQuery(this)">What are the best vector databases for production RAG in 2025?</div>
+        <div class="example-query" onclick="setQuery(this)">Compare GPT-4o, Claude 3.5 Sonnet, and Gemini 1.5 Pro for enterprise use</div>
+        <div class="example-query" onclick="setQuery(this)">What is the state of AI agents and autonomous systems in 2025?</div>
+        <div class="example-query" onclick="setQuery(this)">How do I reduce LLM hallucinations in production systems?</div>
+      </div>
+    </div>
+
+    <div id="report-content" class="report-content" style="display:none;"></div>
+  </div>
+
+</main>
+
+<script>
+  let currentReport = "";
+
+  function setQuery(el) {
+    document.getElementById("query-input").value = el.textContent;
+    startResearch();
+  }
+
+  function formatTime(iso) {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+
+  function addLogCard(log) {
+    const feed = document.getElementById("agent-feed");
+
+    // Remove idle message if present
+    const idle = document.getElementById("idle-msg");
+    if (idle) idle.remove();
+
+    // Remove thinking indicator if present
+    const thinking = document.getElementById("thinking-indicator");
+    if (thinking) thinking.remove();
+
+    const card = document.createElement("div");
+    card.className = "log-card";
+    card.innerHTML = `
+      <div class="log-header">
+        <span class="agent-badge badge-${log.agent}">${log.agent}</span>
+        <span class="log-time">${formatTime(log.timestamp)}</span>
+      </div>
+      <div class="log-message">${log.message}</div>
+      ${log.detail ? `<div class="log-detail">${log.detail}</div>` : ""}
+    `;
+    feed.appendChild(card);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function showThinking(agent) {
+    const feed = document.getElementById("agent-feed");
+    const existing = document.getElementById("thinking-indicator");
+    if (existing) existing.remove();
+
+    const el = document.createElement("div");
+    el.id = "thinking-indicator";
+    el.className = "thinking";
+    el.innerHTML = `
+      <span class="agent-badge badge-${agent}">${agent}</span>
+      <div class="dots">
+        <span></span><span></span><span></span>
+      </div>
+      <span style="font-size:0.78rem;">thinking...</span>
+    `;
+    feed.appendChild(el);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function updateCritique(data) {
+    const bar = document.getElementById("critique-bar");
+    bar.style.display = "block";
+
+    const score = data.quality_score || 0;
+    document.getElementById("quality-fill").style.width = score + "%";
+    document.getElementById("quality-score").textContent = score;
+
+    const tags = document.getElementById("critique-tags");
+    tags.innerHTML = "";
+
+    (data.strengths || []).slice(0, 2).forEach(s => {
+      const t = document.createElement("span");
+      t.className = "tag strength";
+      t.textContent = "✓ " + s.slice(0, 40);
+      tags.appendChild(t);
+    });
+
+    (data.gaps || []).slice(0, 2).forEach(g => {
+      const t = document.createElement("span");
+      t.className = "tag gap";
+      t.textContent = "△ " + g.slice(0, 40);
+      tags.appendChild(t);
+    });
+  }
+
+  function renderReport(markdown) {
+    currentReport = markdown;
+    document.getElementById("empty-state").style.display = "none";
+    const el = document.getElementById("report-content");
+    el.style.display = "block";
+    el.innerHTML = marked.parse(markdown);
+    document.getElementById("copy-btn").style.display = "block";
+    el.scrollTop = 0;
+  }
+
+  function copyReport() {
+    navigator.clipboard.writeText(currentReport);
+    const btn = document.getElementById("copy-btn");
+    btn.textContent = "Copied!";
+    setTimeout(() => btn.textContent = "Copy Markdown", 2000);
+  }
+
+  async function startResearch() {
+    const query = document.getElementById("query-input").value.trim();
+    if (!query) return;
+
+    // Reset UI
+    document.getElementById("agent-feed").innerHTML = "";
+    document.getElementById("report-content").style.display = "none";
+    document.getElementById("report-content").innerHTML = "";
+    document.getElementById("empty-state").style.display = "none";
+    document.getElementById("critique-bar").style.display = "none";
+    document.getElementById("copy-btn").style.display = "none";
+    document.getElementById("search-btn").disabled = true;
+    document.getElementById("search-btn").textContent = "Researching...";
+
+    const dot = document.getElementById("status-dot");
+    dot.className = "status-dot active";
+
+    const agentOrder = ["Planner", "Researcher", "Critic", "Writer"];
+    let agentIdx = 0;
+
+    showThinking(agentOrder[agentIdx]);
+
+    try {
+      const res = await fetch("/research/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query }),
+      });
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n\n");
+        buffer = lines.pop();
+
+        for (const block of lines) {
+          const eventMatch = block.match(/^event: (.+)/m);
+          const dataMatch  = block.match(/^data: (.+)/ms);
+
+          if (!eventMatch || !dataMatch) continue;
+
+          const event = eventMatch[1].trim();
+          const data  = JSON.parse(dataMatch[1].trim());
+
+          if (event === "log") {
+            addLogCard(data);
+
+            // Advance thinking indicator to next agent
+            const nextAgent = agentOrder[agentIdx + 1];
+            if (nextAgent && data.agent !== agentOrder[agentIdx]) {
+              agentIdx++;
+            }
+            if (agentIdx < agentOrder.length - 1) {
+              showThinking(agentOrder[agentIdx + 1]);
+            }
+          }
+
+          if (event === "critique") {
+            updateCritique(data);
+          }
+
+          if (event === "report") {
+            renderReport(data.report);
+          }
+
+          if (event === "done") {
+            const thinking = document.getElementById("thinking-indicator");
+            if (thinking) thinking.remove();
+            dot.className = "status-dot done";
+          }
+
+          if (event === "error") {
+            addLogCard({
+              agent: "System",
+              message: "Error: " + data.message,
+              detail: "",
+              timestamp: new Date().toISOString(),
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      document.getElementById("search-btn").disabled = false;
+      document.getElementById("search-btn").textContent = "Research →";
+    }
+  }
+</script>
+
+</body>
+</html>
